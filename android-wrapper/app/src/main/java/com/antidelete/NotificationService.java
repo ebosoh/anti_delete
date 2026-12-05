@@ -1,6 +1,9 @@
 package com.antidelete;
 
 import android.app.Notification;
+import android.app.Person;
+import android.content.ComponentName;
+import android.os.Build;
 import android.os.Bundle;
 import android.service.notification.NotificationListenerService;
 import android.service.notification.StatusBarNotification;
@@ -15,6 +18,25 @@ public class NotificationService extends NotificationListenerService {
     public void onCreate() {
         super.onCreate();
         dbHelper = new DatabaseHelper(this);
+    }
+
+    @Override
+    public void onListenerConnected() {
+        super.onListenerConnected();
+        Log.d(TAG, "NotificationListenerService connected");
+    }
+
+    @Override
+    public void onListenerDisconnected() {
+        super.onListenerDisconnected();
+        Log.d(TAG, "NotificationListenerService disconnected, requesting rebind");
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            try {
+                requestRebind(new ComponentName(this, NotificationService.class));
+            } catch (Exception e) {
+                Log.w(TAG, "Failed to request rebind", e);
+            }
+        }
     }
 
     @Override
@@ -87,6 +109,12 @@ public class NotificationService extends NotificationListenerService {
                         
                         // For group chats, if title is group name, prefix the sender name to the message text
                         CharSequence msgSender = msgBundle.getCharSequence("sender");
+                        if ((msgSender == null || msgSender.toString().trim().isEmpty()) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                            Person person = msgBundle.getParcelable("sender_person");
+                            if (person != null) {
+                                msgSender = person.getName();
+                            }
+                        }
                         if (msgSender != null && !msgSender.toString().trim().isEmpty()) {
                             String senderName = msgSender.toString().trim();
                             if (!title.isEmpty() && !title.equals(senderName) && !extractedText.startsWith(senderName + ":")) {

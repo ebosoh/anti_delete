@@ -1,9 +1,14 @@
 package com.antidelete;
 
 import android.app.Activity;
+import android.app.NotificationManager;
+import android.content.ComponentName;
+import android.content.Context;
 import android.content.Intent;
+import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
+import android.service.notification.NotificationListenerService;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
@@ -73,14 +78,26 @@ public class MainActivity extends Activity implements Runnable {
     @Override
     protected void onResume() {
         super.onResume();
+        if (isNotificationServiceEnabled() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            try {
+                NotificationListenerService.requestRebind(new ComponentName(this, NotificationService.class));
+            } catch (Exception ignored) {
+            }
+        }
         if (webView != null) {
-            webView.evaluateJavascript("javascript:if(typeof checkNotificationPermission === 'function'){checkNotificationPermission();}", null);
-            webView.evaluateJavascript("javascript:if(typeof loadLocalMessages === 'function'){loadLocalMessages();}", null);
+            webView.evaluateJavascript("if(typeof checkNotificationPermission === 'function'){checkNotificationPermission();}", null);
+            webView.evaluateJavascript("if(typeof loadLocalMessages === 'function'){loadLocalMessages();}", null);
         }
     }
 
     // Check if notification listener permission is granted
     private boolean isNotificationServiceEnabled() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm != null) {
+                return nm.isNotificationListenerAccessGranted(new ComponentName(this, NotificationService.class));
+            }
+        }
         String enabledListeners = Settings.Secure.getString(getContentResolver(), "enabled_notification_listeners");
         String packageName = getPackageName();
         return enabledListeners != null && enabledListeners.contains(packageName);
